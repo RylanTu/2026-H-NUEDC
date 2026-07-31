@@ -1,0 +1,94 @@
+{
+  "config_version": 6,
+  "camera": {
+    "detect_width": 640,
+    "detect_height": 480,
+    "detect_fps": 80,
+    "detect_buffers": 2
+  },
+  "stream": {
+    "enabled": true,
+    "width": 640,
+    "height": 480,
+    "fps": 24,
+    "port": 8554,
+    "bitrate": 2000000
+  },
+  "uart": {
+    "device": "/dev/ttyS1",
+    "baudrate": 115200
+  },
+  "threshold": {
+    "gray_min": 0,
+    "gray_max": 140,
+    "invert": false
+  },
+  "roi": {
+    "x": 25,
+    "y": 235,
+    "w": 565,
+    "h": 55
+  },
+  "blob": {
+    "min_area": 20,
+    "min_pixels": 20,
+    "min_w": 10,
+    "max_w": 50,
+    "min_h": 8,
+    "max_h": 50,
+    "expected_w": 30,
+    "expected_h": 36,
+    "min_roundness": 0.0,
+    "min_fill": 0.05,
+    "max_fill": 0.95,
+    "x_stride": 2,
+    "y_stride": 1,
+    "merge": false,
+    "merge_margin": 0
+  },
+  "contrast": {
+    "scan_y": 263,
+    "box_half_height": 28,
+    "scan_half_height": 0,
+    "x_min": 40,
+    "x_max": 575,
+    "x_step": 2,
+    "edge_gap_samples": 2,
+    "smooth_radius": 1,
+    "ball_min_w": 16,
+    "ball_max_w": 44,
+    "ball_expected_w": 30,
+    "min_edge_strength": 15
+  },
+  "tracking": {
+    "gate_px": 90,
+    "max_misses": 3,
+    "alpha": 0.68,
+    "beta": 0.10
+  },
+  "calibration": {
+    "x_left": 20,
+    "x_center": 320,
+    "x_right": 620,
+    "left_mm": -120.0,
+    "center_mm": 0.0,
+    "right_mm": 120.0
+  },
+  "control": {
+    "setpoint_mm": 0.0
+  },
+  "display": {
+    "fps": 5
+  },
+  "isp": {
+    "locked": false,
+    "exposure_us": 3000,
+    "gain": 0,
+    "wb_gain": [
+      0.134,
+      0.0625,
+      0.0625,
+      0.1239
+    ]
+  }
+}

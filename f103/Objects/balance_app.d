@@ -1,0 +1,16 @@
+.\objects\balance_app.o: Control\balance_app.c
+.\objects\balance_app.o: Control\balance_app.h
+.\objects\balance_app.o: D:\Keil5\ARM\ARMCOMPLIER506\Bin\..\include\stdbool.h
+.\objects\balance_app.o: D:\Keil5\ARM\ARMCOMPLIER506\Bin\..\include\stdint.h
+.\objects\balance_app.o: Control\balance_control.h
+.\objects\balance_app.o: ..\shared\h2026_link_protocol.h
+.\objects\balance_app.o: .\BSP\MPU6050\imu_attitude.h
+.\objects\balance_app.o: D:\Keil5\ARM\ARMCOMPLIER506\Bin\..\include\math.h
+.\objects\balance_app.o: D:\Keil5\ARM\ARMCOMPLIER506\Bin\..\include\string.h
+.\objects\balance_app.o: .\System\Timebase.h
+.\objects\balance_app.o: .\Protocol\serial_links.h
+.\objects\balance_app.o: ..\maixcam\stm32\vision_protocol.h
+.\objects\balance_app.o: D:\Keil5\ARM\ARMCOMPLIER506\Bin\..\include\stddef.h
+.\objects\balance_app.o: .\BSP\ZDT_Stepper\zdt_config.h
+.\objects\balance_app.o: .\BSP\ZDT_Stepper\zdt_motor.h
+.\objects\balance_app.o: .\BSP\ZDT_Stepper\zdt_uart2.h

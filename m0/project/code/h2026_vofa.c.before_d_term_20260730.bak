@@ -1,0 +1,262 @@
+#include "h2026_vofa.h"
+
+#include <string.h>
+
+#include "h2026_app.h"
+#include "h2026_config.h"
+#include "h2026_task2.h"
+#include "h2026_task4.h"
+#include "h2026_task56.h"
+#include "h2026_tuning.h"
+#include "huidu12.h"
+#include "imu_yaw_control.h"
+#include "line_follow.h"
+#include "motor.h"
+#include "vofa_core.h"
+
+#define H2026_VOFA_CHANNEL_COUNT 40U
+
+static vofa_core_t vofa_context;
+static uint8_t stream_enabled = 1U;
+static uint32_t send_period_ms = H2026_VOFA_SEND_PERIOD_MS;
+static uint32_t last_send_ms = 0U;
+
+static void vofa_flush_tx(void *user_context)
+{
+    uint8_t byte;
+
+    (void)user_context;
+
+    /*
+     * Flush one complete JustFloat frame from the main loop. The 10 ms motor
+     * controller is interrupt-driven, so this deterministic UART transfer
+     * cannot delay control. Avoiding TX interrupts also removes re-arm and
+     * FIFO-threshold differences between MSPM0 driver-library revisions.
+     */
+    while (vofa_core_tx_read_byte(&vofa_context, &byte)) {
+        uart_write_byte(H2026_VOFA_UART_INDEX, byte);
+    }
+}
+
+static void vofa_uart_callback(uint32_t event, void *ptr)
+{
+    uint8_t byte;
+
+    (void)ptr;
+
+    if ((event & UART_INTERRUPT_STATE_RX) != 0U) {
+        while (uart_query_byte(H2026_VOFA_UART_INDEX, &byte) != 0U) {
+            vofa_core_rx_byte(&vofa_context, byte);
+        }
+    }
+
+}
+
+static void vofa_process_command(
+    const char *name, float value, void *user_context)
+{
+    uint32_t integer_value;
+
+    (void)user_context;
+
+    if (strcmp(name, "TASK") == 0) {
+        integer_value = (uint32_t)value;
+        if ((value == (float)integer_value) &&
+            (integer_value >= 2U) && (integer_value <= 6U)) {
+            h2026_app_request_select_task((uint8_t)integer_value);
+        }
+        return;
+    }
+    if (strcmp(name, "RUN") == 0) {
+        if (value != 0.0f) {
+            h2026_app_request_start();
+        } else {
+            h2026_app_request_stop();
+        }
+        return;
+    }
+    if (strcmp(name, "ZERO") == 0) {
+        if (value != 0.0f) {
+            h2026_app_request_controller_reset();
+        }
+        return;
+    }
+    if (strcmp(name, "DEFAULT") == 0) {
+        if ((value != 0.0f) && (h2026_app_is_active() == 0U)) {
+            h2026_tuning_restore_defaults();
+            h2026_app_request_controller_reset();
+        }
+        return;
+    }
+    if (strcmp(name, "STREAM") == 0) {
+        stream_enabled = (value != 0.0f) ? 1U : 0U;
+        return;
+    }
+    if (strcmp(name, "PERIOD") == 0) {
+        if ((value >= 20.0f) && (value <= 1000.0f)) {
+            integer_value = (uint32_t)value;
+            if (value == (float)integer_value) {
+                send_period_ms = integer_value;
+            }
+        }
+        return;
+    }
+    if (strcmp(name, "STATSCLR") == 0) {
+        if (value != 0.0f) {
+            vofa_core_reset_stats(&vofa_context);
+        }
+        return;
+    }
+
+    (void)h2026_tuning_set_parameter(name, value);
+}
+
+static uint16_t huidu12_sensor_mask(void)
+{
+    uint8_t index;
+    uint16_t mask = 0U;
+
+    for (index = 0U; index < H2026_HUIDU12_SENSOR_COUNT; index++) {
+        if (huidu12_value[index] != 0U) {
+            mask |= (uint16_t)(1U << index);
+        }
+    }
+    return mask;
+}
+
+static void get_selected_task_telemetry(float *state,
+                                        float *elapsed_s,
+                                        float *command_speed,
+                                        float *passed,
+                                        float *pass_time_s,
+                                        float *after_distance,
+                                        float *after_target)
+{
+    h2026_menu_task_t selected = h2026_app_get_selected_task();
+
+    *state = 0.0f;
+    *elapsed_s = 0.0f;
+    *command_speed = 0.0f;
+    *passed = 0.0f;
+    *pass_time_s = 0.0f;
+    *after_distance = 0.0f;
+    *after_target = 0.0f;
+
+    if (selected == H2026_MENU_TASK2) {
+        *state = (float)h2026_task2_get_state();
+        *elapsed_s = (float)h2026_task2_get_elapsed_ms() * 0.001f;
+        *command_speed = h2026_tuning.base_speed;
+    } else if (selected == H2026_MENU_TASK4) {
+        *state = (float)h2026_task4_get_state();
+        *elapsed_s = (float)h2026_task4_get_elapsed_ms() * 0.001f;
+        *command_speed = h2026_task4_get_command_speed();
+        *passed = (float)h2026_task4_get_b_passed();
+        *pass_time_s =
+            (float)h2026_task4_get_b_pass_time_ms() * 0.001f;
+        *after_distance = h2026_task4_get_after_b_distance_mm();
+    } else if ((selected == H2026_MENU_TASK5) ||
+               (selected == H2026_MENU_TASK6)) {
+        *state = (float)h2026_task56_get_state();
+        *elapsed_s = (float)h2026_task56_get_elapsed_ms() * 0.001f;
+        *command_speed = h2026_task56_get_command_speed();
+        *passed = (float)h2026_task56_get_a_passed();
+        *pass_time_s =
+            (float)h2026_task56_get_a_pass_time_ms() * 0.001f;
+        *after_distance = h2026_task56_get_after_a_distance_mm();
+        *after_target = h2026_task56_get_after_a_target_mm();
+    }
+}
+
+static void vofa_send_telemetry(void)
+{
+    float channels[H2026_VOFA_CHANNEL_COUNT];
+    float state;
+    float elapsed_s;
+    float command_speed;
+    float passed;
+    float pass_time_s;
+    float after_distance;
+    float after_target;
+    vofa_core_stats_t stats;
+
+    get_selected_task_telemetry(&state, &elapsed_s, &command_speed,
+                                &passed, &pass_time_s,
+                                &after_distance, &after_target);
+    vofa_core_get_stats(&vofa_context, &stats);
+
+    channels[0] = huidu12_raw_error;
+    channels[1] = line_follow_error;
+    channels[2] = h2026_tuning.line_kp * line_follow_error;
+    channels[3] = h2026_tuning.line_ki * line_follow_integral;
+    channels[4] = line_follow_correction;
+    channels[5] = target_speed_1;
+    channels[6] = speed_1;
+    channels[7] = target_speed_2;
+    channels[8] = speed_2;
+    channels[9] = imu_yaw_rate_dps;
+    channels[10] = imu_yaw_target_rate_dps;
+    channels[11] = imu_yaw_rate_error_dps;
+    channels[12] = imu_yaw_correction;
+    channels[13] = imu_yaw_bias_dps;
+    channels[14] = (float)huidu12_black_count;
+    channels[15] = (float)huidu12_max_black_run;
+    channels[16] = (float)huidu12_line_valid;
+    channels[17] = (float)huidu12_sensor_mask();
+    channels[18] = (float)h2026_app_get_selected_task();
+    channels[19] = state;
+    channels[20] = elapsed_s;
+    channels[21] = motor_get_average_distance_mm();
+    channels[22] = command_speed;
+    channels[23] = passed;
+    channels[24] = pass_time_s;
+    channels[25] = after_distance;
+    channels[26] = after_target;
+    channels[27] = h2026_tuning.base_speed;
+    channels[28] = h2026_tuning.line_kp;
+    channels[29] = h2026_tuning.line_ki;
+    channels[30] = h2026_tuning.curve_slow_gain;
+    channels[31] = h2026_tuning.imu_ref_gain;
+    channels[32] = h2026_tuning.imu_rate_kp;
+    channels[33] = h2026_tuning.task4_cruise_speed;
+    channels[34] = h2026_tuning.task4_b_distance_mm;
+    channels[35] = h2026_tuning.task5_cruise_speed;
+    channels[36] = h2026_tuning.task6_cruise_speed;
+    channels[37] = (float)stats.tx_dropped_frames;
+    channels[38] = (float)stats.invalid_commands;
+    channels[39] = (float)h2026_app_get_uptime_ms() * 0.001f;
+
+    (void)vofa_core_send_justfloat(
+        &vofa_context, channels, H2026_VOFA_CHANNEL_COUNT);
+}
+
+void h2026_vofa_init(void)
+{
+    stream_enabled = 1U;
+    send_period_ms = H2026_VOFA_SEND_PERIOD_MS;
+    last_send_ms = 0U;
+
+    vofa_core_init(
+        &vofa_context, vofa_process_command, vofa_flush_tx, NULL);
+    uart_init(H2026_VOFA_UART_INDEX,
+              H2026_VOFA_BAUDRATE,
+              H2026_VOFA_UART_TX_PIN,
+              H2026_VOFA_UART_RX_PIN);
+    uart_set_callback(
+        H2026_VOFA_UART_INDEX, vofa_uart_callback, NULL);
+    uart_set_interrupt_config(
+        H2026_VOFA_UART_INDEX, UART_INTERRUPT_CONFIG_TX_DISABLE);
+    uart_set_interrupt_config(
+        H2026_VOFA_UART_INDEX, UART_INTERRUPT_CONFIG_RX_ENABLE);
+    interrupt_set_priority(H2026_VOFA_UART_IRQ, 3U);
+}
+
+void h2026_vofa_service(uint32_t uptime_ms)
+{
+    vofa_core_process(&vofa_context);
+
+    if ((stream_enabled != 0U) &&
+        ((uint32_t)(uptime_ms - last_send_ms) >= send_period_ms)) {
+        last_send_ms = uptime_ms;
+        vofa_send_telemetry();
+    }
+}

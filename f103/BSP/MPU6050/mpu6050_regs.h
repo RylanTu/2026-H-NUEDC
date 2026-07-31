@@ -1,0 +1,13 @@
+#ifndef __MPU6050_REGS_H
+#define __MPU6050_REGS_H
+
+#define MPU6050_REG_SMPLRT_DIV       0x19U
+#define MPU6050_REG_CONFIG           0x1AU
+#define MPU6050_REG_GYRO_CONFIG      0x1BU
+#define MPU6050_REG_ACCEL_CONFIG     0x1CU
+#define MPU6050_REG_ACCEL_XOUT_H     0x3BU
+#define MPU6050_REG_PWR_MGMT_1       0x6BU
+#define MPU6050_REG_PWR_MGMT_2       0x6CU
+#define MPU6050_REG_WHO_AM_I         0x75U
+
+#endif

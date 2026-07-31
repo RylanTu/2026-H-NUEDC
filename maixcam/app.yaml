@@ -1,0 +1,9 @@
+id: ball_balance_vision
+name: Ball Balance Vision
+name[zh]: 平衡滚球视觉
+version: 0.1.8
+author: Rylan Team
+desc: High speed ball tracking, UART feedback and RTSP streaming for MaixCAM
+desc[zh]: MaixCAM高速钢球检测、串口误差反馈和RTSP图传
+files:
+  - main.py

@@ -1,0 +1,14 @@
+.\objects\main.o: User\main.c
+.\objects\main.o: D:\Keil5\ARM\ARMCOMPLIER506\Bin\..\include\math.h
+.\objects\main.o: D:\Keil5\ARM\ARMCOMPLIER506\Bin\..\include\stdbool.h
+.\objects\main.o: D:\Keil5\ARM\ARMCOMPLIER506\Bin\..\include\stdint.h
+.\objects\main.o: .\System\Timebase.h
+.\objects\main.o: .\Control\balance_app.h
+.\objects\main.o: .\Control\balance_control.h
+.\objects\main.o: ..\shared\h2026_link_protocol.h
+.\objects\main.o: .\BSP\MPU6050\imu_attitude.h
+.\objects\main.o: .\App\monitor_display.h
+.\objects\main.o: .\BSP\MPU6050\mpu6050_driver.h
+.\objects\main.o: .\BSP\ZDT_Stepper\zdt_auto_home.h
+.\objects\main.o: .\Protocol\serial_links.h
+.\objects\main.o: .\BSP\ZDT_Stepper\zdt_motor.h
